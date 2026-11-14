@@ -29,6 +29,15 @@ const errorHandler = (err, req, res, next) => {
     error = new ApiError(401, 'Token expired');
   }
 
+  // Body-parser errors (express.json / urlencoded). Without this a too-large body
+  // answered 500, and a broken JSON body leaked the parser's internal message.
+  if (err.type === 'entity.too.large') {
+    error = new ApiError(413, 'Request body is too large');
+  }
+  if (err.type === 'entity.parse.failed') {
+    error = new ApiError(400, 'Request body is not valid JSON');
+  }
+
   // Razorpay SDK errors — shaped like { statusCode, error: { description } },
   // NOT a flat .message string, so without this they showed up as a blank
   // "Internal Server Error" with no clue what actually went wrong.
