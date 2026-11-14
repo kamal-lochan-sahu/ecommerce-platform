@@ -9,6 +9,7 @@ import { getRazorpay } from './config/razorpay.js';
 import { getStripe } from './config/stripe.js';
 import { startCronJobs } from './jobs/index.js';
 import { logMessagingStatus } from './services/messaging.service.js';
+import { assertEnv } from './config/validateEnv.js';
 
 // Render's containers don't have outbound IPv6 routing, but Node 17+ can
 // still resolve hostnames (like Gmail's SMTP server) to an IPv6 address
@@ -22,6 +23,7 @@ const PORT = process.env.PORT || 5000;
 
 const startServer = async () => {
   try {
+    assertEnv(process.env, logger); // refuse to start on an unsafe production config
     await connectDB();
     connectRedis();
     connectCloudinary();

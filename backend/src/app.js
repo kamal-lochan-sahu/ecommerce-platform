@@ -53,21 +53,10 @@ if (process.env.NODE_ENV === 'development') {
 }
 
 // ===== Health Check =====
+// Public endpoint (used by Render / uptime monitors): says "alive" and nothing else.
+// Client name, environment and feature flags are deliberately NOT exposed here.
 app.get('/health', (req, res) => {
-  res.json({
-    success: true,
-    message: '🚀 Server is running',
-    client: process.env.CLIENT_NAME,
-    env: process.env.NODE_ENV,
-    features: {
-      multiVendor: process.env.MULTI_VENDOR === 'true',
-      razorpay: process.env.RAZORPAY_ENABLED === 'true',
-      stripe: process.env.STRIPE_ENABLED === 'true',
-      cod: process.env.COD_ENABLED === 'true',
-      loyalty: process.env.LOYALTY_ENABLED === 'true',
-      guestCheckout: process.env.GUEST_CHECKOUT === 'true',
-    },
-  });
+  res.json({ success: true, message: 'Server is running' });
 });
 
 import authRoutes from './routes/auth.routes.js';
