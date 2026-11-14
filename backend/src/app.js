@@ -5,6 +5,8 @@ import morgan from 'morgan';
 import cookieParser from 'cookie-parser';
 import rateLimit from 'express-rate-limit';
 import errorHandler from './middleware/error.middleware.js';
+import { requestLogger } from './middleware/requestLogger.middleware.js';
+import { notFoundHandler } from './middleware/notFound.middleware.js';
 
 const app = express();
 
@@ -12,6 +14,9 @@ const app = express();
 // hai jo X-Forwarded-For header set karta hai. Iske bina express-rate-limit
 // sahi se real client IP identify nahi kar pata.
 app.set('trust proxy', 1);
+
+// ===== Request log (sirf failed / slow requests; /health skip) + X-Request-Id =====
+app.use(requestLogger);
 
 // ===== Security Middleware =====
 app.use(helmet());
@@ -95,6 +100,7 @@ app.use('/api/users', userRoutes);
 app.use('/api/addresses', addressRoutes);
 
 // ===== Error Handler (LAST mein hona chahiye) =====
+app.use(notFoundHandler); // unknown URL -> JSON 404
 app.use(errorHandler);
 
 export default app;

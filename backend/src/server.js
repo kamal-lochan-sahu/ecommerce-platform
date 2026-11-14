@@ -10,6 +10,8 @@ import { getStripe } from './config/stripe.js';
 import { startCronJobs } from './jobs/index.js';
 import { logMessagingStatus } from './services/messaging.service.js';
 import { assertEnv } from './config/validateEnv.js';
+import mongoose from 'mongoose';
+import { installProcessGuards } from './utils/processGuards.js';
 
 // Render's containers don't have outbound IPv6 routing, but Node 17+ can
 // still resolve hostnames (like Gmail's SMTP server) to an IPv6 address
@@ -36,13 +38,20 @@ const startServer = async () => {
       getStripe();
     }
 
-    app.listen(PORT, () => {
+    const server = app.listen(PORT, () => {
       logger.info(`Server running on http://localhost:${PORT}`);
       logger.info(`Client: ${process.env.CLIENT_NAME}`);
       logger.info(`Environment: ${process.env.NODE_ENV}`);
       logger.info(`Health check: http://localhost:${PORT}/health`);
   startCronJobs();
     });
+
+    // Render's proxy drops idle connections at 60 s; keep ours open longer (avoids random 502s)
+    server.keepAliveTimeout = 65 * 1000;
+    server.headersTimeout = 66 * 1000;
+
+    // SIGTERM (every deploy) -> graceful shutdown; unhandled errors -> logged, never silent
+    installProcessGuards({ logger, server, closeResources: () => mongoose.connection.close() });
 
   } catch (error) {
     logger.error('Server failed to start:', error);

@@ -1,4 +1,5 @@
 import ApiError from '../utils/ApiError.js';
+import logger from '../utils/logger.js';
 
 const errorHandler = (err, req, res, next) => {
   let error = { ...err };
@@ -45,10 +46,26 @@ const errorHandler = (err, req, res, next) => {
     error = new ApiError(err.statusCode || 400, `Razorpay: ${err.error.description}`);
   }
 
-  res.status(error.statusCode || 500).json({
+  const status = error.statusCode || 500;
+  const isProd = process.env.NODE_ENV === 'production';
+
+  // 5xx = something broke on OUR side: always leave a trace in the server log.
+  // Only method + path are logged (never the query string, it can hold emails/tokens).
+  if (status >= 500) {
+    const path = String(req.originalUrl || req.url || '').split('?')[0];
+    logger.error(`[${req.id || '-'}] ${req.method} ${path} -> ${status}:`, err.stack || err.message);
+  }
+
+  // In production an UNEXPECTED 5xx must not leak internals (driver / SDK messages, file paths).
+  // Errors we throw ourselves with ApiError(...) keep their own message.
+  const isOurs = err instanceof ApiError || error instanceof ApiError;
+  const message = status >= 500 && isProd && !isOurs ? 'Internal Server Error' : error.message;
+
+  res.status(status).json({
     success: false,
-    message: error.message || 'Internal Server Error',
+    message: message || 'Internal Server Error',
     errors: error.errors || [],
+    ...(status >= 500 && req.id && { requestId: req.id }), // customer can quote this to you
     ...(process.env.NODE_ENV === 'development' && { stack: err.stack }),
   });
 };
