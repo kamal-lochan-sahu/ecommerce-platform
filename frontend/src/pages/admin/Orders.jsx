@@ -1,9 +1,11 @@
 import { useState, useEffect } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient, keepPreviousData } from '@tanstack/react-query'
-import { Eye, Search, Truck, RotateCcw } from 'lucide-react'
+import { Eye, Search, Truck, RotateCcw, Download } from 'lucide-react'
 import toast from 'react-hot-toast'
 import api from '../../services/api'
+import orderService from '../../services/order.service'
+import { filenameFromDisposition } from '../../utils/storeBrand'
 import AdminLayout from '../../components/admin/AdminLayout'
 import DataTable from '../../components/admin/DataTable'
 import Modal from '../../components/ui/Modal'
@@ -43,6 +45,7 @@ export default function Orders() {
   const [search, setSearch] = useState('')
   const [page, setPage] = useState(1)
   const [selected, setSelected] = useState(null)
+  const [downloading, setDownloading] = useState(false)
   const [newStatus, setNewStatus] = useState('')
   const [message, setMessage] = useState('')
   const [tracking, setTracking] = useState({ courier:'', trackingNumber:'', trackingUrl:'' })
@@ -124,6 +127,27 @@ export default function Orders() {
   const s = selected
   const locked = s && (s.allowedNext || []).length === 0
 
+  // Admin can download the invoice of ANY order (guest orders included): the server allows it.
+  const downloadInvoice = async () => {
+    if (!s || downloading) return
+    setDownloading(true)
+    try {
+      const res = await orderService.getInvoice(s._id)
+      const url = window.URL.createObjectURL(new Blob([res.data], { type: 'application/pdf' }))
+      const a = document.createElement('a')
+      a.href = url
+      a.download = filenameFromDisposition(res.headers?.['content-disposition'], `invoice-${s.orderNumber}.pdf`)
+      document.body.appendChild(a)
+      a.click()
+      a.remove()
+      window.URL.revokeObjectURL(url)
+    } catch {
+      toast.error('Failed to download invoice')
+    } finally {
+      setDownloading(false)
+    }
+  }
+
   return (
     <AdminLayout title="Orders">
       {/* Filters */}
@@ -163,7 +187,13 @@ export default function Orders() {
           <div className="space-y-5">
             <div className="flex items-center justify-between flex-wrap gap-2">
               <p className="text-sm text-gray-500">Placed {when(s.createdAt)}</p>
-              <Badge status={s.orderStatus}/>
+              <div className="flex items-center gap-2">
+                <button type="button" onClick={downloadInvoice} disabled={downloading}
+                  className="flex items-center gap-1.5 bg-gray-100 text-gray-700 px-3 py-1.5 rounded-lg text-xs font-medium hover:bg-gray-200 transition-colors disabled:opacity-60">
+                  <Download size={14}/>{downloading ? 'Preparing...' : 'Invoice'}
+                </button>
+                <Badge status={s.orderStatus}/>
+              </div>
             </div>
 
             <div className="grid sm:grid-cols-2 gap-4">
