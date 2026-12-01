@@ -43,10 +43,10 @@ test('main.jsx imports zodConfig before anything else', () => {
   assert.match(lines[0], /zodConfig/);
 });
 
-test('vercel.json: CSP allows the Inter font hosts (and nothing wider), still report-only', () => {
+test('vercel.json: CSP allows the Inter font hosts (and nothing wider)', () => {
   const v = JSON.parse(readFileSync(path.join(root, 'vercel.json'), 'utf8'));
   const h = v.headers[0].headers;
-  const csp = h.find((x) => x.key === 'Content-Security-Policy-Report-Only').value;
+  const csp = h.find((x) => x.key === 'Content-Security-Policy').value;
   assert.match(csp, /style-src 'self' 'unsafe-inline' https:\/\/fonts\.googleapis\.com;/);
   assert.match(csp, /font-src 'self' data: https:\/\/fonts\.gstatic\.com;/);
   assert.ok(!csp.includes("'unsafe-eval'"));
@@ -60,4 +60,20 @@ test('vercel.json: a missing /assets/ file is not rewritten to index.html', () =
   assert.ok(!re.test('/assets/gone-abc123.js'));
   assert.ok(re.test('/products'));
   assert.ok(re.test('/orders/abc'));
+});
+
+test('vercel.json: the CSP is ENFORCED (no Report-Only header left)', () => {
+  const v = JSON.parse(readFileSync(path.join(root, 'vercel.json'), 'utf8'));
+  const keys = v.headers[0].headers.map((x) => x.key);
+  assert.ok(keys.includes('Content-Security-Policy'));
+  assert.ok(!keys.includes('Content-Security-Policy-Report-Only'));
+});
+
+test('vercel.json: script-src stays strict (only self + Razorpay checkout, no inline, no eval, no wildcard)', () => {
+  const v = JSON.parse(readFileSync(path.join(root, 'vercel.json'), 'utf8'));
+  const csp = v.headers[0].headers.find((x) => x.key === 'Content-Security-Policy').value;
+  const scriptSrc = csp.split(';').map((s) => s.trim()).find((s) => s.startsWith('script-src'));
+  assert.equal(scriptSrc, "script-src 'self' https://checkout.razorpay.com");
+  assert.match(csp, /frame-ancestors 'none'/);
+  assert.match(csp, /object-src 'none'/);
 });
