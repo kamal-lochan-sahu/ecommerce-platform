@@ -81,7 +81,7 @@ export default function CartSummary({ subtotal, onCheckout, compact = false }) {
         {loaded && delivery > 0 && <p className="text-xs text-gray-400">Add {formatAmount(Number(settings.freeDeliveryAbove) - subtotal, settings.currency)} more for free delivery</p>}
         <p className="text-xs text-gray-400">+ tax, calculated at checkout</p>
         <div className="flex justify-between font-bold text-gray-900 text-base border-t border-gray-100 pt-2.5">
-          <span>Total</span><span>₹{total.toLocaleString("en-IN")}</span>
+          <span>Total (excl. tax)</span><span>₹{total.toLocaleString("en-IN")}</span>
         </div>
       </div>
       {onCheckout && (

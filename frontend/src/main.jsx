@@ -1,3 +1,4 @@
+import "./utils/zodConfig"; // must stay first: stops Zod probing new Function (CSP)
 import React from "react";
 import ReactDOM from "react-dom/client";
 import App from "./App.jsx";
