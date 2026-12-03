@@ -409,3 +409,32 @@ test('guest order without an email: no confirmation email, but the SMS event sti
   assert.deepEqual(sent.emails, []);
   assert.deepEqual(sent.sms, [['placed', 'ORD-1']]);
 });
+
+// ───────── customer cancel sends the customer a confirmation (email + SMS) ─────────
+test('customer cancel notifies the customer once; a refused cancel sends nothing', async () => {
+  const server = await startApp({ withFix: true });
+  try {
+    const url = `http://127.0.0.1:${server.address().port}/orders/o1/cancel`;
+    const res = await fetch(url, { method: 'PUT' });
+    assert.equal(res.status, 200);
+    assert.deepEqual(sent.sms, [['cancelled', 'ORD-1']]);
+
+    sent.sms.length = 0;
+    const again = await fetch(url, { method: 'PUT' }); // already cancelled -> refused
+    // (this test app's error handler turns every error into 500 and its fake Order has no findOne,
+    //  so only "not 200" and "nothing was sent" are checked here)
+    assert.notEqual(again.status, 200);
+    assert.deepEqual(sent.sms, []);
+  } finally { server.close(); }
+});
+
+test('customer cancel of an order that is already shipped is refused and sends nothing', async () => {
+  db.orders.get('o1').orderStatus = 'shipped';
+  const server = await startApp({ withFix: true });
+  try {
+    const res = await fetch(`http://127.0.0.1:${server.address().port}/orders/o1/cancel`, { method: 'PUT' });
+    assert.notEqual(res.status, 200);
+    assert.equal(db.orders.get('o1').orderStatus, 'shipped');
+    assert.deepEqual(sent.sms, []);
+  } finally { server.close(); }
+});

@@ -517,7 +517,7 @@ export const cancelOrder = asyncHandler(async (req, res) => {
 
   // Sirf placed/confirmed cancel ho sakta hai. Stock + totalSold + coupon
   // sab shared helper wapas karta hai (admin cancel / gateway failure bhi wahi use karte hain).
-  const { cancelled } = await cancelOrderAndRestore(req.params.id, {
+  const { cancelled, order: cancelledOrder } = await cancelOrderAndRestore(req.params.id, {
     userId: req.user._id,
     allowedFrom: ['placed', 'confirmed'],
     reason: reason || 'Cancelled by customer',
@@ -528,6 +528,10 @@ export const cancelOrder = asyncHandler(async (req, res) => {
     if (!order) throw new ApiError(404, 'Order not found');
     throw new ApiError(400, `Cannot cancel order in "${order.orderStatus}" status`);
   }
+
+  // Confirmation email + SMS (refund note for paid orders). Fire-and-forget, never blocks the cancel.
+  // The customer's free-text reason is not echoed into the message.
+  notifyOrderEventInBackground('cancelled', cancelledOrder);
 
   res.json(new ApiResponse(200, null, 'Order cancelled successfully'));
 });
