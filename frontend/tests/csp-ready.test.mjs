@@ -69,11 +69,22 @@ test('vercel.json: the CSP is ENFORCED (no Report-Only header left)', () => {
   assert.ok(!keys.includes('Content-Security-Policy-Report-Only'));
 });
 
-test('vercel.json: script-src stays strict (only self + Razorpay checkout, no inline, no eval, no wildcard)', () => {
+test('vercel.json: script-src stays strict (self + the two Razorpay hosts, no inline, no eval, no wildcard)', () => {
   const v = JSON.parse(readFileSync(path.join(root, 'vercel.json'), 'utf8'));
   const csp = v.headers[0].headers.find((x) => x.key === 'Content-Security-Policy').value;
   const scriptSrc = csp.split(';').map((s) => s.trim()).find((s) => s.startsWith('script-src'));
-  assert.equal(scriptSrc, "script-src 'self' https://checkout.razorpay.com");
+  assert.equal(scriptSrc, "script-src 'self' https://checkout.razorpay.com https://cdn.razorpay.com");
   assert.match(csp, /frame-ancestors 'none'/);
   assert.match(csp, /object-src 'none'/);
+});
+
+test('vercel.json: Razorpay risk-detection script host and the confetti blob worker are allowed, nothing else widened', () => {
+  const v = JSON.parse(readFileSync(path.join(root, 'vercel.json'), 'utf8'));
+  const csp = v.headers[0].headers.find((x) => x.key === 'Content-Security-Policy').value;
+  const dir = (name) => csp.split(';').map((s) => s.trim()).find((s) => s.startsWith(name + ' '));
+  assert.match(dir('script-src'), /https:\/\/cdn\.razorpay\.com/);
+  assert.equal(dir('worker-src'), "worker-src 'self' blob:");
+  assert.equal(dir('default-src'), "default-src 'self'");
+  assert.ok(!csp.includes("'unsafe-eval'"));
+  assert.ok(!/script-src[^;]*\*/.test(csp), 'no wildcard in script-src');
 });
