@@ -1,6 +1,8 @@
 import { defineConfig, loadEnv } from 'vite'
 import react from '@vitejs/plugin-react'
 import { VitePWA } from 'vite-plugin-pwa'
+import { createHash } from 'node:crypto'
+import { readFileSync } from 'node:fs'
 
 export default defineConfig(({ mode }) => {
 // Per-client build: naam / description / theme VITE_* env se (Vercel mein set karo). PWA manifest build time par
@@ -10,12 +12,26 @@ const NAME = env.VITE_CLIENT_NAME || 'Luxora'
 const DESCRIPTION = env.VITE_CLIENT_DESCRIPTION || 'Online store'
 const THEME = env.VITE_PRIMARY_COLOR || '#6366f1'
 
+// Security headers (CSP etc.) live in vercel.json, NOT in the built files. The service worker only re-downloads
+// index.html when its CONTENT changes, so a header-only change would never reach returning visitors.
+// Stamping a hash of the headers into index.html turns every header change into a content change.
+let HEADERS_REV = 'none'
+try {
+  const headers = JSON.parse(readFileSync(new URL('./vercel.json', import.meta.url), 'utf8')).headers || []
+  HEADERS_REV = createHash('sha256').update(JSON.stringify(headers)).digest('hex').slice(0, 12)
+} catch {
+  // no vercel.json (different host): nothing to stamp
+}
+
 return {
   plugins: [
     react(),
     {
       name: 'brand-html',
-      transformIndexHtml: (html) => html.replace(/<title>[^<]*<\/title>/, `<title>${NAME}</title>`),
+      transformIndexHtml: (html) =>
+        html
+          .replace(/<title>[^<]*<\/title>/, `<title>${NAME}</title>`)
+          .replace('</head>', `    <meta name="headers-rev" content="${HEADERS_REV}" />\n  </head>`),
     },
     VitePWA({
       registerType: 'autoUpdate',
