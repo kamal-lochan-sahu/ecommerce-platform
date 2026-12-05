@@ -9,6 +9,9 @@ const good = () => ({
   OTP_SECRET: 'c'.repeat(20) + 'Rt7' + 'w'.repeat(12),
   FRONTEND_URL: 'https://store.example.com',
   MONGODB_URI: 'mongodb+srv://u:p@cluster.mongodb.net/luxora',
+  CLOUDINARY_CLOUD_NAME: 'demo',
+  CLOUDINARY_API_KEY: '123456789012345',
+  CLOUDINARY_API_SECRET: 'cloudinary-secret-value',
 });
 
 test('a proper production config has no errors and no warnings', () => {
@@ -114,4 +117,51 @@ test('assertEnv exits on errors, but not with ENV_CHECK=warn or a good config', 
 
   assertEnv(good(), log, exit);
   assert.equal(code, null);
+});
+
+// ---- Round 6 / B1: payments, uploads, optional Redis ------------------------------------------
+
+test('Stripe on without STRIPE_WEBHOOK_SECRET / STRIPE_SECRET_KEY is an error (paid orders would never confirm)', () => {
+  const on = { ...good(), STRIPE_ENABLED: 'true' };
+  const r = checkEnv(on);
+  assert.ok(r.errors.some((e) => e.startsWith('STRIPE_ENABLED=true but STRIPE_WEBHOOK_SECRET')));
+  assert.ok(r.errors.some((e) => e.startsWith('STRIPE_ENABLED=true but STRIPE_SECRET_KEY')));
+
+  const ok = checkEnv({ ...on, STRIPE_SECRET_KEY: 'sk_live_x', STRIPE_WEBHOOK_SECRET: 'whsec_x' });
+  assert.deepEqual(ok.errors, []);
+
+  // Stripe off: nothing is asked of the owner.
+  assert.deepEqual(checkEnv({ ...good(), STRIPE_ENABLED: 'false' }).errors, []);
+});
+
+test('Razorpay on: keys are required (error), webhook secret is only a warning', () => {
+  const on = { ...good(), RAZORPAY_ENABLED: 'true' };
+  let r = checkEnv(on);
+  assert.ok(r.errors.some((e) => e.startsWith('RAZORPAY_ENABLED=true but RAZORPAY_KEY_ID')));
+
+  r = checkEnv({ ...on, RAZORPAY_KEY_ID: 'rzp_live_x', RAZORPAY_KEY_SECRET: 'secret_x' });
+  assert.deepEqual(r.errors, []);
+  assert.ok(r.warnings.some((w) => w.startsWith('RAZORPAY_WEBHOOK_SECRET')));
+
+  r = checkEnv({ ...on, RAZORPAY_KEY_ID: 'rzp_live_x', RAZORPAY_KEY_SECRET: 'secret_x', RAZORPAY_WEBHOOK_SECRET: 'wh_x' });
+  assert.deepEqual(r.warnings, []);
+});
+
+test('incomplete Cloudinary keys warn (do not block); half-set Upstash warns; none/both are silent', () => {
+  const env = good();
+  delete env.CLOUDINARY_API_SECRET;
+  let r = checkEnv(env);
+  assert.deepEqual(r.errors, []);
+  assert.ok(r.warnings.some((w) => w.startsWith('CLOUDINARY_')));
+
+  r = checkEnv({ ...good(), UPSTASH_REDIS_REST_URL: 'https://x.upstash.io' });
+  assert.ok(r.warnings.some((w) => w.includes('UPSTASH_REDIS_REST_URL')));
+
+  r = checkEnv({ ...good(), UPSTASH_REDIS_REST_URL: 'https://x.upstash.io', UPSTASH_REDIS_REST_TOKEN: 't' });
+  assert.deepEqual(r.warnings, []);
+});
+
+test('the new payment/upload messages never contain the secret values', () => {
+  const env = { ...good(), STRIPE_ENABLED: 'true', STRIPE_SECRET_KEY: 'sk_live_TOPSECRETVALUE' };
+  assert.ok(!JSON.stringify(checkEnv(env)).includes('TOPSECRETVALUE'));
 });

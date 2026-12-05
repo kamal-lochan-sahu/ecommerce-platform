@@ -43,7 +43,10 @@ Everything is listed with comments in `backend/.env.example`. The ones that matt
 | `SMS_PROVIDER`, `TWILIO_*`, `SMS_OTP_TEMPLATE` | Real SMS. `console` is for testing only. See `docs/MESSAGING_SETUP.md` |
 | `EMAIL_PROVIDER`, `EMAIL_FROM`, `EMAIL_FROM_NAME`, `SMTP_*` | Real email. `EMAIL_FROM` must be on a domain the provider has verified |
 | `RAZORPAY_*`, `COD_ENABLED` | Payments. Webhook steps are in `docs/RAZORPAY_WEBHOOK.md` |
-| `CLOUDINARY_*` | Product image uploads |
+| `CLOUDINARY_*` | Product image uploads (all three values are needed) |
+| `STRIPE_*` | Optional Stripe payments. With `STRIPE_ENABLED=true` the server refuses to start in production unless `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET` are set (the webhook is the only thing that marks a Stripe order paid) |
+| `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN` | Optional Redis for a shared cache / rate limits across several servers. Set both or neither |
+| `JSON_BODY_LIMIT` | Optional. Largest JSON request the API accepts (default `1mb`) |
 | `STORE_TIMEZONE` | For the admin dashboard "today" and monthly reports |
 
 The email sender name (`EMAIL_FROM_NAME`) and the SMS template are sender identity, so they stay

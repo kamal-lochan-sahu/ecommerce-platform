@@ -86,6 +86,38 @@ export const checkEnv = (env = process.env) => {
     errors.push(`EMAIL_PROVIDER="${mail}" is not a known provider (use console or smtp).`);
   }
 
+  // Payments. Stripe has NO verify endpoint: the webhook is the ONLY thing that marks an
+  // order paid. Without STRIPE_WEBHOOK_SECRET every webhook is rejected, the customer's
+  // money is taken but the order stays unpaid and the stale-order job cancels it.
+  if (val(env, 'STRIPE_ENABLED') === 'true') {
+    if (!val(env, 'STRIPE_SECRET_KEY')) {
+      errors.push('STRIPE_ENABLED=true but STRIPE_SECRET_KEY is not set.');
+    }
+    if (!val(env, 'STRIPE_WEBHOOK_SECRET')) {
+      errors.push('STRIPE_ENABLED=true but STRIPE_WEBHOOK_SECRET is not set. Every Stripe webhook would be rejected, so paid orders would stay unpaid and be auto-cancelled.');
+    }
+  }
+  if (val(env, 'RAZORPAY_ENABLED') === 'true') {
+    if (!val(env, 'RAZORPAY_KEY_ID') || !val(env, 'RAZORPAY_KEY_SECRET')) {
+      errors.push('RAZORPAY_ENABLED=true but RAZORPAY_KEY_ID / RAZORPAY_KEY_SECRET is not set.');
+    }
+    if (!val(env, 'RAZORPAY_WEBHOOK_SECRET')) {
+      warnings.push('RAZORPAY_WEBHOOK_SECRET is not set: the Razorpay webhook stays off, so a customer who pays and closes the tab is not confirmed automatically.');
+    }
+  }
+
+  // Image uploads (products, categories, avatars) need all three Cloudinary values.
+  const cloudinaryKeys = ['CLOUDINARY_CLOUD_NAME', 'CLOUDINARY_API_KEY', 'CLOUDINARY_API_SECRET'];
+  if (cloudinaryKeys.some((k) => !val(env, k))) {
+    warnings.push('CLOUDINARY_CLOUD_NAME / CLOUDINARY_API_KEY / CLOUDINARY_API_SECRET are not all set: image uploads will fail.');
+  }
+
+  // Redis (Upstash) is optional, but half a configuration is always a mistake.
+  const upstash = [val(env, 'UPSTASH_REDIS_REST_URL'), val(env, 'UPSTASH_REDIS_REST_TOKEN')];
+  if (upstash.filter(Boolean).length === 1) {
+    warnings.push('Set BOTH UPSTASH_REDIS_REST_URL and UPSTASH_REDIS_REST_TOKEN (or neither). With only one of them Redis stays off.');
+  }
+
   return { errors, warnings, isProduction };
 };
 

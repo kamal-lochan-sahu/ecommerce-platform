@@ -1,13 +1,13 @@
+import 'dotenv/config'; // FIRST: utils/logger.js reads NODE_ENV the moment it is imported
 import dns from 'node:dns';
 import logger from './utils/logger.js';
-import 'dotenv/config';
 import app from './app.js';
 import connectDB from './config/db.js';
 import { connectRedis } from './config/redis.js';
 import { connectCloudinary } from './config/cloudinary.js';
 import { getRazorpay } from './config/razorpay.js';
 import { getStripe } from './config/stripe.js';
-import { startCronJobs } from './jobs/index.js';
+import { startCronJobs, stopCronJobs } from './jobs/index.js';
 import { logMessagingStatus } from './services/messaging.service.js';
 import { assertEnv } from './config/validateEnv.js';
 import mongoose from 'mongoose';
@@ -27,7 +27,7 @@ const startServer = async () => {
   try {
     assertEnv(process.env, logger); // refuse to start on an unsafe production config
     await connectDB();
-    connectRedis();
+    await connectRedis(); // optional: never blocks or crashes startup (3 s ping limit)
     connectCloudinary();
     logMessagingStatus();
 
@@ -43,7 +43,7 @@ const startServer = async () => {
       logger.info(`Client: ${process.env.CLIENT_NAME}`);
       logger.info(`Environment: ${process.env.NODE_ENV}`);
       logger.info(`Health check: http://localhost:${PORT}/health`);
-  startCronJobs();
+      startCronJobs();
     });
 
     // Render's proxy drops idle connections at 60 s; keep ours open longer (avoids random 502s)
@@ -51,7 +51,15 @@ const startServer = async () => {
     server.headersTimeout = 66 * 1000;
 
     // SIGTERM (every deploy) -> graceful shutdown; unhandled errors -> logged, never silent
-    installProcessGuards({ logger, server, closeResources: () => mongoose.connection.close() });
+    installProcessGuards({
+      logger,
+      server,
+      closeResources: async () => {
+        // Stop the schedulers first so no job starts a database call while we close MongoDB.
+        if (process.env.ENABLE_CRON_JOBS === 'true') stopCronJobs();
+        await mongoose.connection.close();
+      },
+    });
 
   } catch (error) {
     logger.error('Server failed to start:', error);

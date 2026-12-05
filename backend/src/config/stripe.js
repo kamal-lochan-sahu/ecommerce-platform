@@ -1,4 +1,5 @@
 import Stripe from 'stripe';
+import logger from '../utils/logger.js';
 
 let stripeInstance = null;
 
@@ -7,7 +8,7 @@ export const getStripe = () => {
     stripeInstance = new Stripe(process.env.STRIPE_SECRET_KEY, {
       apiVersion: '2023-10-16',
     });
-    console.log('✅ Stripe Initialized');
+    logger.info('Stripe initialized');
   }
   return stripeInstance;
 };
