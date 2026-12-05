@@ -9,10 +9,7 @@
     "test": "node --experimental-test-module-mocks --test tests/*.test.mjs"
   },
   "dependencies": {
-    "@aws-sdk/client-ses": "^3.1039.0",
-    "@faker-js/faker": "^10.4.0",
     "@upstash/redis": "^1.37.0",
-    "axios": "^1.15.2",
     "bcryptjs": "^3.0.3",
     "cloudinary": "^2.10.0",
     "cookie-parser": "^1.4.7",
@@ -20,7 +17,6 @@
     "dotenv": "^17.4.2",
     "express": "^5.2.1",
     "express-rate-limit": "^8.4.1",
-    "firebase-admin": "^13.8.0",
     "handlebars": "^4.7.9",
     "helmet": "^8.1.0",
     "joi": "^18.1.2",
@@ -35,8 +31,7 @@
     "razorpay": "^2.9.6",
     "slugify": "^1.6.9",
     "stripe": "^22.1.0",
-    "twilio": "^6.0.0",
-    "uuid": "^14.0.0"
+    "twilio": "^6.0.0"
   },
   "devDependencies": {
     "nodemon": "^3.1.14"
